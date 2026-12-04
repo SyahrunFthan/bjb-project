@@ -414,7 +414,7 @@ const DashboardContent = ({ dashboardData, loading, navigation }: Props) => {
           </View>
           <View style={styles.monthTitleWrapper}>
             <AppText variant="semiBold" style={styles.monthTitle}>
-              Pencapaian Bulan Ini
+              Storting Berjalan
             </AppText>
             <AppText style={styles.monthSubtitle}>{monthFormatted}</AppText>
           </View>

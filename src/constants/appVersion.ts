@@ -1,4 +1,4 @@
 export const APP_VERSION = {
-  name: '2.5',
-  code: 13,
+  name: '2.7',
+  code: 15,
 };

@@ -1,6 +1,6 @@
 import { color } from '@/assets/color';
 import { verticalScale } from '@/lib/responsive';
-import { useState } from 'react';
+import { forwardRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
 
 interface Props extends TextInputProps {
@@ -12,49 +12,54 @@ interface Props extends TextInputProps {
   inputContainerStyle?: ViewStyle;
 }
 
-const Input = ({ label, error, leftIcon, rightIcon, containerStyle, inputContainerStyle, onFocus, onBlur, style, multiline, ...rest }: Props) => {
-  const [isFocused, setIsFocused] = useState(false);
+const Input = forwardRef<TextInput, Props>(
+  ({ label, error, leftIcon, rightIcon, containerStyle, inputContainerStyle, onFocus, onBlur, style, multiline, ...rest }, ref) => {
+    const [isFocused, setIsFocused] = useState(false);
 
-  const handleFocus = (e: Parameters<NonNullable<TextInputProps['onFocus']>>[0]) => {
-    setIsFocused(true);
-    onFocus?.(e);
-  };
+    const handleFocus = (e: Parameters<NonNullable<TextInputProps['onFocus']>>[0]) => {
+      setIsFocused(true);
+      onFocus?.(e);
+    };
 
-  const handleBlur = (e: Parameters<NonNullable<TextInputProps['onBlur']>>[0]) => {
-    setIsFocused(false);
-    onBlur?.(e);
-  };
+    const handleBlur = (e: Parameters<NonNullable<TextInputProps['onBlur']>>[0]) => {
+      setIsFocused(false);
+      onBlur?.(e);
+    };
 
-  return (
-    <View style={[styles.container, containerStyle]}>
-      {label && <Text style={styles.label}>{label}</Text>}
+    return (
+      <View style={[styles.container, containerStyle]}>
+        {label && <Text style={styles.label}>{label}</Text>}
 
-      <View
-        style={[
-          styles.inputContainer,
-          multiline ? styles.inputContainerMultiline : null,
-          isFocused ? styles.inputFocused : null,
-          error ? styles.inputError : null,
-          inputContainerStyle,
-        ]}>
-        {leftIcon && <View style={[styles.iconLeft, multiline ? styles.iconLeftMultiline : null]}>{leftIcon}</View>}
+        <View
+          style={[
+            styles.inputContainer,
+            multiline ? styles.inputContainerMultiline : null,
+            isFocused ? styles.inputFocused : null,
+            error ? styles.inputError : null,
+            inputContainerStyle,
+          ]}>
+          {leftIcon && <View style={[styles.iconLeft, multiline ? styles.iconLeftMultiline : null]}>{leftIcon}</View>}
 
-        <TextInput
-          style={[styles.input, multiline ? styles.inputMultiline : null, style]}
-          placeholderTextColor={color.border}
-          onFocus={handleFocus}
-          onBlur={handleBlur}
-          multiline={multiline}
-          {...rest}
-        />
+          <TextInput
+            ref={ref}
+            style={[styles.input, multiline ? styles.inputMultiline : null, style]}
+            placeholderTextColor={color.border}
+            onFocus={handleFocus}
+            onBlur={handleBlur}
+            multiline={multiline}
+            {...rest}
+          />
 
-        {rightIcon && <View style={[styles.iconRight, multiline ? styles.iconRightMultiline : null]}>{rightIcon}</View>}
+          {rightIcon && <View style={[styles.iconRight, multiline ? styles.iconRightMultiline : null]}>{rightIcon}</View>}
+        </View>
+
+        {error && <Text style={styles.errorText}>{error}</Text>}
       </View>
+    );
+  },
+);
 
-      {error && <Text style={styles.errorText}>{error}</Text>}
-    </View>
-  );
-};
+Input.displayName = 'Input';
 
 export default Input;
 
