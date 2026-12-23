@@ -303,7 +303,7 @@ const CourierCollectionDetailScreen = ({ navigation }: { navigation: NativeStack
                     <AppText style={styles.contractText}>
                       Cicilan:{' '}
                       <AppText variant="semiBold" style={{ color: '#0F172A' }}>
-                        Rp {formatCurrency(loan.installment_amount)}/hari
+                        Rp {formatCurrency(loan.installment_amount)}/{loan.tenor?.duration_month ? 'bln' : 'hari'}
                       </AppText>
                     </AppText>
                   </View>

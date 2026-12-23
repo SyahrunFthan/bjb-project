@@ -1,3 +1,4 @@
+import { InterestType, JobType, LoanScopeType, LoanSourceType, LoanSurveyData, MaritalRuleType, SubmissionModeType } from '@/constants/monthlyLoan';
 import { Customer } from './customer';
 import { Payment } from './payment';
 import { TenorModel } from './tenor';
@@ -8,6 +9,9 @@ export interface Tenor {
   duration_day: number | null;
   duration_month: number | null;
   interest_rate: number;
+  interest_type?: InterestType;
+  min_amount?: number | null;
+  allowed_amounts?: number[] | null;
   status: string;
   created_by: string;
 }
@@ -18,6 +22,10 @@ export interface RequirementDocument {
   document_type: 'pdf' | 'image' | 'all';
   rank: number;
   is_required: boolean;
+  loan_scope?: LoanScopeType;
+  applicable_jobs?: JobType[] | null;
+  marital_rule?: MaritalRuleType;
+  submission_mode?: SubmissionModeType;
   created_by: string;
 }
 
@@ -50,16 +58,21 @@ export interface Installment extends InstallmentModel {
 export interface LoanModel {
   id: string;
   customer_id: string;
-  employee_id: string;
+  employee_id?: string | null;
   tenor_id: string;
   loan_sequence_number: number;
   amount: number;
   interest_rate: number;
+  interest_type?: InterestType;
+  source?: LoanSourceType;
+  rejection_reason?: string | null;
+  survey_data?: LoanSurveyData | null;
+  survey_verified_at?: string | null;
   total_amount: number;
   installment_amount: number;
   remaining_amount: number;
   savings_balance?: number;
-  submission_status: 'draft' | 'pending' | 'approved' | 'rejected';
+  submission_status: 'draft' | 'pending' | 'survey' | 'surveyed' | 'pimpinan_approved' | 'approved' | 'rejected';
   loan_status: 'active' | 'closed' | 'done';
   disbursement_date?: string | null;
   effective_disbursement_date?: string;

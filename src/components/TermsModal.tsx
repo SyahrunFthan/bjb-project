@@ -81,21 +81,21 @@ const TermsModal = ({ visible, onAccept, onClose }: TermsModalProps) => {
                 2. Pendaftaran Akun & Keamanan
               </AppText>
               <AppText style={styles.paragraph}>
-                Proses pembuatan akun dan pendaftaran data Anggota/Nasabah dilakukan sepenuhnya secara luring (offline) oleh Petugas Lapangan resmi
-                Koperasi Pinjaman PT. Bare Jaya Berdikari.
+                Pembuatan akun dan pendaftaran data Anggota/Nasabah dapat dilakukan langsung melalui Petugas Lapangan resmi Koperasi Pinjaman PT. Bare
+                Jaya Berdikari ataupun melalui fitur pendaftaran mandiri (registrasi akun baru) di Aplikasi.
               </AppText>
               <View style={styles.bulletItem}>
                 <AppText style={styles.bulletSymbol}>•</AppText>
                 <AppText style={styles.bulletText}>
-                  <AppText variant="bold">Pembuatan Akun oleh Petugas:</AppText> Akun Anda akan dibuat secara langsung oleh petugas setelah data
-                  keanggotaan Anda diverifikasi di lapangan. Aplikasi ini tidak menyediakan pendaftaran mandiri (self-registration) untuk umum.
+                  <AppText variant="bold">Pendaftaran & Verifikasi Email:</AppText> Nasabah yang mendaftar mandiri wajib mengisi data identitas,
+                  domisili, dan pekerjaan secara jujur, serta menekan tautan verifikasi email sebelum mengajukan pinjaman bulanan.
                 </AppText>
               </View>
               <View style={styles.bulletItem}>
                 <AppText style={styles.bulletSymbol}>•</AppText>
                 <AppText style={styles.bulletText}>
-                  <AppText variant="bold">Aktivasi Kredensial:</AppText> Anda akan menerima informasi login (email dan kata sandi sementara) secara
-                  langsung dari petugas lapangan untuk melakukan login pertama kali.
+                  <AppText variant="bold">Aktivasi Oleh Petugas / Admin:</AppText> Seluruh pengajuan pinjaman nasabah tetap melalui verifikasi Admin
+                  dan penunjukan Petugas Lapangan sebelum pencairan dana.
                 </AppText>
               </View>
               <View style={styles.bulletItem}>

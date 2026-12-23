@@ -24,6 +24,8 @@ interface FilterOption {
 const FILTER_OPTIONS: FilterOption[] = [
   { key: 'all', label: 'Semua' },
   { key: 'pending', label: 'Menunggu' },
+  { key: 'survey', label: 'Survei Rumah' },
+  { key: 'surveyed', label: 'Surveyed' },
   { key: 'approved', label: 'Disetujui' },
   { key: 'rejected', label: 'Ditolak' },
 ];

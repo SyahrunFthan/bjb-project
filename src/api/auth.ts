@@ -4,6 +4,7 @@ import { setAccessToken } from '@/lib/auth';
 import { processFail, processFinish, processStart, processSuccess } from '@/lib/process';
 import { getData, getSecureCredentials, removeData, storeData, storeSecureCredentials } from '@/lib/storage';
 import { AuthFormValues } from '@/model/auth';
+import { JobType } from '@/constants/monthlyLoan';
 import { User } from '@/model/user';
 import { RouteParamList } from '@/types/navigation';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -318,6 +319,129 @@ export const authLogout = async ({ modal, setProcessing, navigation, setAuth }: 
         routes: [{ name: 'Start' }],
       });
     });
+  } finally {
+    processFinish(modal, () => {
+      setProcessing(false);
+    });
+  }
+};
+
+export interface RegisterBranchOption {
+  id: string;
+  name: string;
+  address?: string;
+  eligible_for_monthly?: boolean;
+}
+
+export interface RegisterJobTypeOption {
+  value: JobType;
+  label: string;
+  eligible_for_monthly: boolean;
+}
+
+export interface RegisterOptionsData {
+  branches: RegisterBranchOption[];
+  job_types: RegisterJobTypeOption[];
+}
+
+export interface RegisterPayload {
+  full_name: string;
+  email: string;
+  phone_number: string;
+  password: string;
+  confirm_password: string;
+  branch_id: string;
+  national_id: string;
+  place_of_birth: string;
+  date_of_birth: string;
+  gender: string;
+  religion: string;
+  marital_status: string;
+  address: {
+    province_id: string;
+    regency_id: string;
+    district_id: string;
+    sub_district_id: string;
+    neighborhood_unit?: string;
+    community_unit?: string;
+    postal_code: number;
+    address: string;
+  };
+  job: {
+    job_type: JobType;
+    company_name: string;
+    position: string;
+    salary: number;
+    address: string;
+  };
+}
+
+export const authGetRegisterOptions = async (): Promise<RegisterOptionsData> => {
+  const response = await api.get<{ success: boolean; data: RegisterOptionsData }>('/auth/register-options');
+  return response.data.data;
+};
+
+interface RegisterProps {
+  modal: ModalProps;
+  payload: RegisterPayload;
+  setProcessing: Dispatch<SetStateAction<boolean>>;
+  navigation: NativeStackNavigationProp<RouteParamList, 'Register'>;
+  setAuth: (auth: User | null) => void;
+  onFieldErrors?: (fieldErrors: Record<string, string>, summaryMessage: string) => void;
+}
+
+export const authRegister = async ({ modal, payload, setProcessing, navigation, setAuth, onFieldErrors }: RegisterProps): Promise<void> => {
+  try {
+    setProcessing(true);
+    processStart(modal, 'Mendaftarkan akun nasabah...');
+    const response = await api.post('/auth/register', payload);
+    if (response.status === 201) {
+      const { user, accessToken, message } = response.data;
+      setAccessToken(accessToken);
+      await storeData('auth', user);
+      await storeSecureCredentials(payload.email, payload.password);
+      setAuth(user);
+      processSuccess(modal, 'Pendaftaran Berhasil', message || 'Akun berhasil dibuat. Silakan cek email Anda untuk verifikasi.', () => {
+        processFinish(modal);
+        setProcessing(false);
+        navigation.reset({ index: 0, routes: [{ name: 'Customer' }] });
+      });
+    }
+  } catch (error) {
+    const axiosError = error as AxiosError<Record<string, unknown>>;
+    const responseData = axiosError.response?.data;
+
+    const collectedErrors: Record<string, string> = {};
+    if (responseData && typeof responseData === 'object') {
+      const nestedErrors = responseData.errors;
+      if (nestedErrors && typeof nestedErrors === 'object' && !Array.isArray(nestedErrors)) {
+        Object.entries(nestedErrors as Record<string, unknown>).forEach(([key, val]) => {
+          if (typeof val === 'string' && val.trim()) {
+            collectedErrors[key] = val;
+          }
+        });
+      } else {
+        Object.entries(responseData).forEach(([key, val]) => {
+          if (key !== 'message' && typeof val === 'string' && val.trim()) {
+            collectedErrors[key] = val;
+          }
+        });
+      }
+    }
+
+    const firstFieldError = Object.values(collectedErrors)[0];
+    const msg =
+      firstFieldError || (typeof responseData?.message === 'string' ? responseData.message : undefined) || 'Gagal melakukan pendaftaran akun.';
+
+    if (onFieldErrors) {
+      onFieldErrors(collectedErrors, msg);
+    }
+
+    if (axiosError.response?.status === 400 && Object.keys(collectedErrors).length > 0 && onFieldErrors) {
+      processFinish(modal);
+    } else {
+      processFail(modal, 'Pendaftaran Gagal', msg);
+    }
   } finally {
     processFinish(modal, () => {
       setProcessing(false);

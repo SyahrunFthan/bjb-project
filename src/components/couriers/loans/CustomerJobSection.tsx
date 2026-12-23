@@ -1,7 +1,9 @@
 import { color } from '@/assets/color';
 import { AppText } from '@/components/AppText';
 import Input from '@/components/Input';
+import Select from '@/components/Select';
 import SectionCard from '@/components/ui/SectionCard';
+import { jobTypeOptions } from '@/constants/monthlyLoan';
 import { useFormContext } from '@/contexts/FormContext';
 import { formatCurrency } from '@/lib/formatter';
 import React from 'react';
@@ -12,6 +14,15 @@ const CustomerJobSection = () => {
 
   return (
     <SectionCard icon="work" iconBg="#FEF3C7" iconColor="#D97706" title="Lengkapi Pekerjaan Nasabah">
+      <Select
+        label="Kategori Profesi"
+        placeholder="Pilih kategori pekerjaan"
+        value={(getValue('job.job_type') as string) || ''}
+        onValueChange={val => setValue('job.job_type', String(val))}
+        options={jobTypeOptions}
+        error={errors['job.job_type']}
+      />
+
       <Input
         label="Nama Pekerjaan"
         placeholder="Masukkan nama pekerjaan"

@@ -1,6 +1,9 @@
+import { JobType } from '@/constants/monthlyLoan';
+
 export interface CustomerJob {
   id?: string;
   customer_id?: string;
+  job_type?: JobType | null;
   company_name: string;
   position: string;
   salary: number;

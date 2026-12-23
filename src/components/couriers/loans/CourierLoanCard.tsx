@@ -88,6 +88,27 @@ const CourierLoanCard = ({ loan, onRefresh, isDisabled = false }: Props) => {
         <AppText style={styles.seqText}>Pengajuan ke-{loan.loan_sequence_number}</AppText>
       </View>
 
+      {loan.submission_status === 'survey' && (
+        <>
+          <View style={styles.divider} />
+          <View style={styles.surveyStatusBanner}>
+            <AppIcon name={loan.survey_data ? 'check-circle' : 'home-work'} size={15} color={loan.survey_data ? '#059669' : '#0891B2'} />
+            <AppText style={[styles.surveyStatusText, loan.survey_data ? { color: '#059669' } : { color: '#0E7490' }]}>
+              {loan.survey_data ? 'Laporan survei terkirim · Menunggu verifikasi Owner' : 'Perlu survei rumah nasabah'}
+            </AppText>
+          </View>
+          <View style={styles.actionRow}>
+            <TouchableOpacity
+              style={[styles.actionBtn, styles.surveyBtn]}
+              onPress={() => navigation.navigate('LoanSurvey', { loan })}
+              activeOpacity={0.7}>
+              <AppIcon name="assignment" size={14} color="#0891B2" />
+              <AppText style={styles.surveyBtnText}>{loan.survey_data ? 'Perbarui / Detail Survei' : 'Input Survei Rumah'}</AppText>
+            </TouchableOpacity>
+          </View>
+        </>
+      )}
+
       {loan.submission_status === 'pending' && (
         <>
           <View style={styles.divider} />
@@ -244,5 +265,25 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: '#EF4444',
+  },
+  surveyStatusBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 8,
+  },
+  surveyStatusText: {
+    fontSize: 11,
+    fontWeight: '600',
+    flex: 1,
+  },
+  surveyBtn: {
+    borderColor: '#0891B2',
+    backgroundColor: '#ECFEFF',
+  },
+  surveyBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#0891B2',
   },
 });

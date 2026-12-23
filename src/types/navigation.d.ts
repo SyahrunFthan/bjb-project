@@ -27,6 +27,7 @@ export type RouteParamList = {
   Maintenance: undefined;
   Start: undefined;
   Auth: undefined;
+  Register: undefined;
   Customer: undefined;
   Courier: undefined;
   Other: undefined;
@@ -45,6 +46,9 @@ export type RouteParamList = {
   CourierLoanEdit: {
     loan: Loan;
   };
+  LoanSurvey: {
+    loan: Loan;
+  };
   CourierCollection: undefined;
   CourierCollectionDetail: {
     loanId: string;
@@ -61,6 +65,7 @@ export type RouteParamList = {
   LoanItem: {
     loanId: string;
   };
+  MonthlyLoanApply: undefined;
   PaymentReceipt: {
     paymentId: string;
   };

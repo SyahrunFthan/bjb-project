@@ -4,8 +4,10 @@ import api from '@/lib/api';
 import { processError, processFail, processFinish, processStart, processSuccess } from '@/lib/process';
 import { getData, storeData } from '@/lib/storage';
 import { Customer } from '@/model/customer';
-import { CustomerDashboardData, CustomerDashboardResponse } from '@/model/dashboard';
+import { CustomerDashboardData, CustomerDashboardResponse, LatestMonthlyLoanSummary } from '@/model/dashboard';
 import { CustomerLoanHistory, CustomerLoansResponse, CustomerPaymentHistory, CustomerPaymentsResponse } from '@/model/history';
+import { RequirementDocument } from '@/model/loan';
+import { DecliningScheduleItem, InterestType, JobType } from '@/constants/monthlyLoan';
 import { User } from '@/model/user';
 import { AxiosError } from 'axios';
 import { Dispatch, SetStateAction } from 'react';
@@ -428,6 +430,121 @@ export const customerResetPassword = async ({ modal, customerId, setProcessing, 
   } catch (error) {
     const axiosError = error as AxiosError;
     processFail(modal, 'Error', (axiosError.response?.data as any)?.message || 'Gagal mereset password');
+  } finally {
+    processFinish(modal, () => {
+      setProcessing(false);
+    });
+  }
+};
+
+export interface MonthlyUploadDocItem extends RequirementDocument {
+  uploaded: boolean;
+  uploaded_file: {
+    id: string;
+    file_name: string;
+    file_path: string;
+  } | null;
+}
+
+export interface MonthlyEligibilityTenor {
+  id: string;
+  name: string;
+  duration_month: number;
+  interest_rate: number;
+  interest_type: InterestType;
+  min_amount: number;
+  allowed_amounts: number[];
+}
+
+export interface MonthlyEligibilityData {
+  email_verified: boolean;
+  email_verified_at: string | null;
+  email: string;
+  branch_eligible?: boolean;
+  domicile_eligible?: boolean;
+  area_eligible?: boolean;
+  customer_branches?: string[];
+  customer_regency?: string | null;
+  required_branch_name?: string;
+  required_domicile_name?: string;
+  area_ineligible_reason?: string | null;
+  customer: {
+    id: string;
+    full_name: string;
+    marital_status: string;
+    member_number: string | null;
+  };
+  job: {
+    id: string;
+    job_type: JobType | null;
+    job_type_label: string | null;
+    company_name: string;
+    position: string;
+    salary: number;
+    address: string;
+    eligible: boolean;
+  } | null;
+  tenors: MonthlyEligibilityTenor[];
+  upload_documents: MonthlyUploadDocItem[];
+  physical_checklist_documents: RequirementDocument[];
+  latest_monthly_loan: LatestMonthlyLoanSummary | null;
+}
+
+export interface MonthlySimulationData {
+  tenor_id: string;
+  tenor_name: string;
+  duration_month: number;
+  principal_amount: number;
+  interest_rate: number;
+  interest_type: InterestType;
+  total_interest: number;
+  total_amount: number;
+  first_installment_amount: number;
+  last_installment_amount: number;
+  schedules: DecliningScheduleItem[];
+}
+
+export const fetchMonthlyEligibility = async (): Promise<MonthlyEligibilityData> => {
+  const response = await api.get<{ success: boolean; data: MonthlyEligibilityData }>('/mobile/customers/monthly-loans/eligibility');
+  return response.data.data;
+};
+
+export const simulateMonthlyLoanApi = async (tenorId: string, amount: number): Promise<MonthlySimulationData> => {
+  const response = await api.get<{ success: boolean; data: MonthlySimulationData }>(
+    `/mobile/customers/monthly-loans/simulate?tenor_id=${encodeURIComponent(tenorId)}&amount=${amount}`,
+  );
+  return response.data.data;
+};
+
+export const submitMonthlyLoan = async (
+  tenorId: string,
+  amount: number,
+  modal: ModalProps,
+  setProcessing: Dispatch<SetStateAction<boolean>>,
+  onSuccess: () => void,
+): Promise<void> => {
+  try {
+    setProcessing(true);
+    processStart(modal, 'Mengirim pengajuan pinjaman bulanan...');
+    const response = await api.post('/mobile/customers/monthly-loans', {
+      tenor_id: tenorId,
+      amount,
+    });
+    if (response.status === 201) {
+      processSuccess(
+        modal,
+        'Pengajuan Terkirim',
+        response.data?.message || 'Pengajuan pinjaman bulanan berhasil dikirim dan menunggu verifikasi Admin.',
+        () => {
+          processFinish(modal);
+          setProcessing(false);
+          onSuccess();
+        },
+      );
+    }
+  } catch (error) {
+    const axiosError = error as AxiosError<{ message?: string }>;
+    processFail(modal, 'Pengajuan Gagal', axiosError.response?.data?.message || 'Gagal mengirim pengajuan pinjaman bulanan.');
   } finally {
     processFinish(modal, () => {
       setProcessing(false);

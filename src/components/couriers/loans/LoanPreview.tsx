@@ -13,6 +13,8 @@ interface SimulationDetails {
   duration: number;
   labelPeriod: string;
   installmentAmount: number;
+  lastInstallmentAmount?: number;
+  isDeclining?: boolean;
   tenorName: string;
 }
 
@@ -56,12 +58,17 @@ const LoanPreview = ({ simulation }: Props) => {
 
       <View style={styles.installmentContainer}>
         <AppText style={styles.installmentLabel}>
-          Angsuran per {simulation.labelPeriod} ({simulation.duration}x)
+          {simulation.isDeclining
+            ? `Angsuran Bulan ke-1 (${simulation.duration} Bulan Menurun)`
+            : `Angsuran per ${simulation.labelPeriod} (${simulation.duration}x)`}
         </AppText>
         <AppText variant="bold" style={styles.installmentValue}>
           {formatCurrency(simulation.installmentAmount)}
           <AppText style={styles.installmentPeriod}> / {simulation.labelPeriod.toLowerCase()}</AppText>
         </AppText>
+        {simulation.isDeclining && simulation.lastInstallmentAmount !== undefined && (
+          <AppText style={styles.installmentLabel}>Bulan Terakhir: Rp {formatCurrency(simulation.lastInstallmentAmount)}</AppText>
+        )}
       </View>
     </View>
   );

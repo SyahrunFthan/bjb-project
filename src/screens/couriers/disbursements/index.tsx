@@ -233,7 +233,7 @@ const CourierDisbursementScreen = () => {
               <Text style={styles.detailLabel}>Angsuran</Text>
             </View>
             <Text style={styles.detailValueSecondary}>
-              Rp {formatCurrency(item.installment_amount)} <Text style={styles.perPeriodText}>/hari</Text>
+              Rp {formatCurrency(item.installment_amount)} <Text style={styles.perPeriodText}>/{item.tenor?.duration_month ? 'bln' : 'hari'}</Text>
             </Text>
           </View>
 

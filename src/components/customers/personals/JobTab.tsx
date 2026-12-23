@@ -4,7 +4,9 @@ import { color } from '@/assets/color';
 import AppIcon from '@/components/Icon';
 import { AppText } from '@/components/AppText';
 import Input from '@/components/Input';
+import Select from '@/components/Select';
 import Button from '@/components/Button';
+import { jobTypeLabelMap, jobTypeOptions, JobType } from '@/constants/monthlyLoan';
 import { useModal } from '@/hooks/useModal';
 import { formatCurrency } from '@/lib/formatter';
 import { customerJobUpdated, customerJobDeleted } from '@/api/customer';
@@ -20,6 +22,7 @@ export const JobTab = ({ profile, onSuccess }: Props) => {
 
   const [job, setJob] = useState<any>(null);
   const [isEditingJob, setIsEditingJob] = useState(false);
+  const [jobType, setJobType] = useState<JobType | ''>('');
   const [companyName, setCompanyName] = useState('');
   const [position, setPosition] = useState('');
   const [salary, setSalary] = useState('');
@@ -29,12 +32,14 @@ export const JobTab = ({ profile, onSuccess }: Props) => {
     if (profile) {
       if (profile.job) {
         setJob(profile.job);
+        setJobType(profile.job.job_type || '');
         setCompanyName(profile.job.company_name || '');
         setPosition(profile.job.position || '');
         setSalary(profile.job.salary ? String(profile.job.salary) : '');
         setJobAddress(profile.job.address || '');
       } else {
         setJob(null);
+        setJobType('');
         setCompanyName('');
         setPosition('');
         setSalary('');
@@ -50,6 +55,7 @@ export const JobTab = ({ profile, onSuccess }: Props) => {
     }
 
     const values = {
+      ...(jobType ? { job_type: jobType } : {}),
       company_name: companyName,
       position,
       salary: parseInt(salary, 10) || 0,
@@ -108,6 +114,14 @@ export const JobTab = ({ profile, onSuccess }: Props) => {
             {job ? 'Edit Data Pekerjaan' : 'Tambah Data Pekerjaan'}
           </AppText>
 
+          <Select
+            label="Kategori Profesi"
+            placeholder="Pilih kategori profesi"
+            value={jobType}
+            onValueChange={val => setJobType(val as JobType)}
+            options={jobTypeOptions}
+          />
+
           <Input label="Nama Perusahaan" placeholder="Nama instansi / perusahaan" value={companyName} onChangeText={setCompanyName} />
 
           <Input label="Jabatan" placeholder="Posisi / jabatan kerja" value={position} onChangeText={setPosition} />
@@ -143,6 +157,15 @@ export const JobTab = ({ profile, onSuccess }: Props) => {
               Informasi Pekerjaan
             </AppText>
           </View>
+
+          <View style={styles.detailRow}>
+            <AppText style={styles.detailLabel}>Kategori Profesi</AppText>
+            <AppText variant="semiBold" style={styles.detailValue}>
+              {job.job_type ? jobTypeLabelMap[job.job_type as JobType] || job.job_type : '-'}
+            </AppText>
+          </View>
+
+          <View style={styles.detailDivider} />
 
           <View style={styles.detailRow}>
             <AppText style={styles.detailLabel}>Perusahaan</AppText>

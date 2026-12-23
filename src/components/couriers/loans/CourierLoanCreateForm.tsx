@@ -6,6 +6,7 @@ import Input from '@/components/Input';
 import Select from '@/components/Select';
 import SectionCard from '@/components/ui/SectionCard';
 import { Rules, useFormContext } from '@/contexts/FormContext';
+import { calculateMonthlyDecliningPreview, JobType, MONTHLY_FIXED_AMOUNTS } from '@/constants/monthlyLoan';
 import { useModal } from '@/hooks/useModal';
 import { formatCurrency } from '@/lib/formatter';
 import { Customer } from '@/model/customer';
@@ -98,6 +99,7 @@ const CourierLoanCreateForm = ({ navigation }: Props) => {
         register('address.address', [Rules.required('Alamat lengkap wajib diisi')]);
       }
       if (!selectedCustomer.job) {
+        register('job.job_type', [Rules.required('Kategori profesi wajib dipilih')]);
         register('job.company_name', [Rules.required('Nama perusahaan wajib diisi')]);
         register('job.position', [Rules.required('Jabatan wajib diisi')]);
         register('job.salary', [Rules.required('Gaji wajib diisi'), Rules.pattern(/^[0-9]+$/, 'Gaji harus berupa angka')]);
@@ -112,6 +114,7 @@ const CourierLoanCreateForm = ({ navigation }: Props) => {
       unregister('address.sub_district_id');
       unregister('address.postal_code');
       unregister('address.address');
+      unregister('job.job_type');
       unregister('job.company_name');
       unregister('job.position');
       unregister('job.salary');
@@ -119,9 +122,29 @@ const CourierLoanCreateForm = ({ navigation }: Props) => {
     };
   }, [selectedCustomer, register, unregister]);
 
+  const selectedTenor = tenors.find(t => t.id === values.tenor_id);
+  const isMonthlyTenorSelected = Boolean(selectedTenor?.duration_month && selectedTenor.duration_month > 0);
+  const effectiveJobType = (selectedCustomer?.job?.job_type || (getValue('job.job_type') as string) || null) as JobType | null;
+
+  const filteredRequirementDocs = requirementDocs.filter(doc => {
+    const scope = doc.loan_scope || 'all';
+    const mode = doc.submission_mode || 'upload';
+    if (mode !== 'upload') return false;
+    if (isMonthlyTenorSelected) {
+      if (scope !== 'all' && scope !== 'monthly') return false;
+      if (Array.isArray(doc.applicable_jobs) && doc.applicable_jobs.length > 0) {
+        if (!effectiveJobType || !doc.applicable_jobs.includes(effectiveJobType)) return false;
+      }
+      if (doc.marital_rule === 'married_only' && selectedCustomer?.marital_status !== 'married') return false;
+    } else {
+      if (scope !== 'all' && scope !== 'daily') return false;
+    }
+    return true;
+  });
+
   const handleSubmit = () => {
     const isFormValid = validateForm();
-    const requiredDocs = requirementDocs.filter(d => d.is_required);
+    const requiredDocs = filteredRequirementDocs.filter(d => d.is_required);
     const uploadedIds = new Set(uploadedDocs.map(d => d.requirement_document_id));
     const missingDocs = requiredDocs.filter(d => !uploadedIds.has(d.id));
 
@@ -152,6 +175,7 @@ const CourierLoanCreateForm = ({ navigation }: Props) => {
       job:
         selectedCustomer && !selectedCustomer.job
           ? {
+              job_type: (getValue('job.job_type') as string) || undefined,
               company_name: getValue('job.company_name') as string,
               position: getValue('job.position') as string,
               salary: parseInt(getValue('job.salary') as string, 10),
@@ -170,6 +194,25 @@ const CourierLoanCreateForm = ({ navigation }: Props) => {
     if (!matchedTenor) return null;
 
     const rate = matchedTenor.interest_rate;
+    const isMonthly = Boolean(matchedTenor.duration_month !== null && matchedTenor.duration_month > 0);
+    const isDeclining = isMonthly && (matchedTenor.interest_type || 'declining') === 'declining';
+
+    if (isDeclining && matchedTenor.duration_month) {
+      const decl = calculateMonthlyDecliningPreview(amountVal, rate, matchedTenor.duration_month);
+      return {
+        amountVal,
+        rate,
+        interestAmount: decl.totalInterest,
+        totalAmount: decl.totalAmount,
+        duration: matchedTenor.duration_month,
+        labelPeriod: 'Bulan',
+        installmentAmount: decl.firstInstallment,
+        lastInstallmentAmount: decl.lastInstallment,
+        isDeclining: true,
+        tenorName: matchedTenor.name,
+      };
+    }
+
     const interestAmount = amountVal * (rate / 100);
     const totalAmount = amountVal + interestAmount;
 
@@ -217,7 +260,7 @@ const CourierLoanCreateForm = ({ navigation }: Props) => {
 
         <RequiredDocumentsSection
           customerId={customerId}
-          requirementDocs={requirementDocs}
+          requirementDocs={filteredRequirementDocs}
           uploadedDocs={uploadedDocs}
           setUploadedDocs={setUploadedDocs}
           loadingDocs={loadingDocs}
@@ -229,30 +272,56 @@ const CourierLoanCreateForm = ({ navigation }: Props) => {
         {selectedCustomer && !selectedCustomer.job && <CustomerJobSection />}
 
         <SectionCard icon="currency-exchange" iconBg="#FEF9C3" iconColor="#A16207" title="Detail Pinjaman">
-          <Input
-            label="Total Pinjaman (Rp)"
-            placeholder="Masukkan nominal pinjaman"
-            value={amountFormatted}
-            onChangeText={val => {
-              const cleanNum = val.replace(/[^0-9]/g, '');
-              setValue('amount', cleanNum);
-            }}
-            keyboardType="numeric"
-            error={errors.amount}
-            leftIcon={<AppText style={styles.prefixText}>Rp</AppText>}
-          />
-
           <Select
             label="Tenor Pinjaman"
             placeholder="Pilih tenor"
             value={(values.tenor_id as string) || ''}
-            onValueChange={val => setValue('tenor_id', val)}
+            onValueChange={val => {
+              setValue('tenor_id', val);
+              const nextTenor = tenors.find(t => t.id === String(val));
+              if (nextTenor?.duration_month) {
+                const allowed = nextTenor.allowed_amounts && nextTenor.allowed_amounts.length > 0 ? nextTenor.allowed_amounts : MONTHLY_FIXED_AMOUNTS;
+                if (!allowed.includes(Number(values.amount))) {
+                  setValue('amount', String(allowed[0]));
+                }
+              }
+            }}
             options={tenors.map(t => ({
               label: `${t.name} (Bunga ${t.interest_rate}%)`,
               value: t.id,
             }))}
             error={errors.tenor_id}
           />
+
+          {isMonthlyTenorSelected ? (
+            <Select
+              label="Plafon Pinjaman Bulanan (Nominal Tetap)"
+              placeholder="Pilih nominal tetap"
+              value={values.amount ? String(values.amount) : ''}
+              onValueChange={val => setValue('amount', String(val))}
+              options={(selectedTenor?.allowed_amounts && selectedTenor.allowed_amounts.length > 0
+                ? selectedTenor.allowed_amounts
+                : MONTHLY_FIXED_AMOUNTS
+              ).map(amt => ({
+                label: `Rp ${formatCurrency(amt)}`,
+                value: String(amt),
+              }))}
+              error={errors.amount}
+            />
+          ) : (
+            <Input
+              label="Total Pinjaman (Rp)"
+              placeholder="Masukkan nominal pinjaman"
+              value={amountFormatted}
+              onChangeText={val => {
+                const cleanNum = val.replace(/[^0-9]/g, '');
+                setValue('amount', cleanNum);
+              }}
+              keyboardType="numeric"
+              error={errors.amount}
+              leftIcon={<AppText style={styles.prefixText}>Rp</AppText>}
+            />
+          )}
         </SectionCard>
 
         <LoanPreview simulation={simulation} />

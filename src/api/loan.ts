@@ -500,3 +500,104 @@ export const collectPayment = async (
     });
   }
 };
+
+export interface SubmitSurveyPayload {
+  house_ownership: 'own' | 'family' | 'rent' | 'official';
+  recommendation: 'eligible' | 'ineligible';
+  notes: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  photos: Array<{
+    uri: string;
+    name: string;
+    type: string;
+  }>;
+}
+
+export const loanSubmitSurvey = async (
+  loanId: string,
+  payload: SubmitSurveyPayload,
+  modal: ModalProps,
+  setProcessing: Dispatch<SetStateAction<boolean>>,
+  onSuccess: () => void,
+): Promise<void> => {
+  try {
+    setProcessing(true);
+    processStart(modal, 'Mengompres & mengunggah laporan survei...');
+
+    const formData = new FormData();
+    formData.append('house_ownership', payload.house_ownership);
+    formData.append('recommendation', payload.recommendation);
+    formData.append('notes', payload.notes);
+    if (payload.latitude !== undefined && payload.latitude !== null) {
+      formData.append('latitude', String(payload.latitude));
+    }
+    if (payload.longitude !== undefined && payload.longitude !== null) {
+      formData.append('longitude', String(payload.longitude));
+    }
+
+    payload.photos.slice(0, 2).forEach((photo, index) => {
+      formData.append(`photo_${index + 1}`, {
+        uri: photo.uri,
+        name: photo.name || `survey_${index + 1}.jpg`,
+        type: photo.type || 'image/jpeg',
+      } as unknown as Blob);
+    });
+
+    const response = await api.post(`/mobile/loans/${loanId}/survey`, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+
+    if (response.status === 200) {
+      processSuccess(
+        modal,
+        'Survei Terkirim',
+        response.data?.message || 'Laporan survei rumah berhasil dikirim dan menunggu verifikasi Owner.',
+        () => {
+          processFinish(modal);
+          setProcessing(false);
+          onSuccess();
+        },
+      );
+    }
+  } catch (error) {
+    const axiosError = error as AxiosError<ErrorResponse>;
+    processFail(modal, 'Gagal Mengirim Survei', axiosError.response?.data?.message || 'Gagal mengunggah hasil survei rumah.');
+  } finally {
+    processFinish(modal, () => {
+      setProcessing(false);
+    });
+  }
+};
+
+export const loanRejectFromMobile = async (
+  loanId: string,
+  rejectionReason: string,
+  modal: ModalProps,
+  setProcessing: Dispatch<SetStateAction<boolean>>,
+  onSuccess: () => void,
+): Promise<void> => {
+  try {
+    setProcessing(true);
+    processStart(modal, 'Memproses penolakan pengajuan...');
+    const response = await api.put(`/mobile/loans/${loanId}/reject`, {
+      rejection_reason: rejectionReason.trim(),
+    });
+    if (response.status === 200) {
+      processSuccess(modal, 'Pengajuan Ditolak', response.data?.message || 'Pengajuan pinjaman telah ditolak.', () => {
+        processFinish(modal);
+        setProcessing(false);
+        onSuccess();
+      });
+    }
+  } catch (error) {
+    const axiosError = error as AxiosError<ErrorResponse>;
+    processFail(modal, 'Gagal Menolak', axiosError.response?.data?.message || 'Gagal menolak pengajuan pinjaman.');
+  } finally {
+    processFinish(modal, () => {
+      setProcessing(false);
+    });
+  }
+};

@@ -10,13 +10,20 @@ import { useModal } from '@/hooks/useModal';
 import { formatCurrency, formatDueDate, formatTransactionDate } from '@/lib/formatter';
 import { skeletonData } from '@/lib/utils';
 import { CustomerDashboardData } from '@/model/dashboard';
-import { CustomerRouteParamList } from '@/types/navigation';
+import { CustomerRouteParamList, RouteParamList } from '@/types/navigation';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
+import { CompositeNavigationProp } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, TouchableOpacity, View } from 'react-native';
 
+type DashboardNavigationProp = CompositeNavigationProp<
+  BottomTabNavigationProp<CustomerRouteParamList, 'Dashboard'>,
+  NativeStackNavigationProp<RouteParamList>
+>;
+
 interface DashboardScreenProps {
-  navigation: BottomTabNavigationProp<CustomerRouteParamList, 'Dashboard'>;
+  navigation: DashboardNavigationProp;
 }
 
 const DashboardScreen = ({ navigation }: DashboardScreenProps) => {
@@ -75,12 +82,20 @@ const DashboardScreen = ({ navigation }: DashboardScreenProps) => {
   }
 
   const hasActiveLoan = dashboardData && dashboardData.stats.totalActiveLoan > 0;
+  const isEmailVerified = Boolean(
+    dashboardData?.monthlyEligibility?.email_verified ?? (dashboardData?.user?.email_verified_at || auth?.email_verified_at),
+  );
+  const monthlyEligibility = dashboardData?.monthlyEligibility;
+  const latestMonthly = monthlyEligibility?.latest_monthly_loan;
+  const isAreaEligible = monthlyEligibility
+    ? monthlyEligibility.area_eligible !== false && monthlyEligibility.branch_eligible !== false && monthlyEligibility.domicile_eligible !== false
+    : true;
 
   return (
     <AppLayout
       scrollable={true}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => fetchDashboardData(true)} colors={[color.blue]} />}>
-      {!auth?.email_verified_at && (
+      {!isEmailVerified && (
         <View style={styles.emailAlert}>
           <View style={styles.emailAlertLeft}>
             <View style={styles.emailAlertIconContainer}>
@@ -111,6 +126,111 @@ const DashboardScreen = ({ navigation }: DashboardScreenProps) => {
           Halo, {dashboardData?.customer?.full_name || 'Nasabah'}
         </AppText>
         <AppText style={styles.subWelcomeText}>Selamat datang kembali di Koperasi BJB</AppText>
+      </View>
+
+      {/* Kartu Pengajuan Pinjaman Bulanan Mandiri */}
+      <View style={styles.monthlyCard}>
+        <View style={styles.monthlyCardHeader}>
+          <View style={styles.monthlyIconWrap}>
+            <AppIcon name="event-note" size={20} color={color.primary} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <AppText variant="bold" style={styles.monthlyTitle}>
+              Pinjaman Bulanan Mandiri
+            </AppText>
+            <AppText style={styles.monthlySubtitle}>Khusus Cabang &amp; Domisili Ampana · Plafon Rp 2,52 Jt – 15 Jt</AppText>
+          </View>
+        </View>
+
+        {!isEmailVerified ? (
+          <View style={styles.monthlyLockNotice}>
+            <AppIcon name="lock" size={16} color="#B45309" />
+            <AppText style={styles.monthlyLockText}>
+              Verifikasi email terlebih dahulu melalui tautan di email Anda untuk membuka fitur pengajuan pinjaman bulanan.
+            </AppText>
+          </View>
+        ) : latestMonthly && ['pending', 'survey', 'surveyed', 'pimpinan_approved', 'rejected'].includes(latestMonthly.submission_status) ? (
+          <View style={styles.monthlyStatusBox}>
+            <View style={styles.rowBetween}>
+              <AppText variant="semiBold" style={styles.monthlyStatusLabel}>
+                Pengajuan: Rp {formatCurrency(latestMonthly.amount)}
+              </AppText>
+              <View
+                style={[
+                  styles.monthlyStatusBadge,
+                  latestMonthly.submission_status === 'rejected'
+                    ? styles.monthlyBadgeRed
+                    : latestMonthly.submission_status === 'surveyed' || latestMonthly.submission_status === 'pimpinan_approved'
+                    ? styles.monthlyBadgeBlue
+                    : styles.monthlyBadgeAmber,
+                ]}>
+                <AppText
+                  variant="bold"
+                  style={[
+                    styles.monthlyStatusBadgeText,
+                    latestMonthly.submission_status === 'rejected'
+                      ? styles.monthlyBadgeRedText
+                      : latestMonthly.submission_status === 'surveyed' || latestMonthly.submission_status === 'pimpinan_approved'
+                      ? styles.monthlyBadgeBlueText
+                      : styles.monthlyBadgeAmberText,
+                  ]}>
+                  {latestMonthly.submission_status === 'rejected'
+                    ? 'Ditolak'
+                    : latestMonthly.submission_status === 'surveyed'
+                    ? 'Survei Terverifikasi'
+                    : latestMonthly.submission_status === 'survey'
+                    ? latestMonthly.survey_submitted
+                      ? 'Menunggu Owner'
+                      : 'Proses Survei Rumah'
+                    : latestMonthly.submission_status === 'pimpinan_approved'
+                    ? 'Disetujui Pimpinan'
+                    : 'Menunggu Admin'}
+                </AppText>
+              </View>
+            </View>
+            <AppText style={styles.monthlyStatusDesc}>
+              {latestMonthly.submission_status === 'rejected'
+                ? latestMonthly.rejection_reason
+                  ? `Alasan: ${latestMonthly.rejection_reason}`
+                  : 'Pengajuan ditolak. Anda dapat mengajukan ulang jika data sudah sesuai.'
+                : latestMonthly.submission_status === 'surveyed'
+                ? 'Hasil survei rumah sudah diverifikasi Owner dan menunggu persetujuan akhir pencairan.'
+                : latestMonthly.submission_status === 'survey'
+                ? latestMonthly.survey_submitted
+                  ? 'Laporan survei rumah sudah dikirim petugas dan sedang menunggu verifikasi Owner.'
+                  : 'Admin telah menunjuk petugas lapangan untuk survei rumah. Pastikan seluruh berkas fisik (map, materai & dokumen asli) diserahkan ke petugas/cabang.'
+                : latestMonthly.submission_status === 'pimpinan_approved'
+                ? 'Pengajuan disetujui pimpinan dan sedang dalam proses finalisasi pencairan.'
+                : 'Pengajuan sedang diverifikasi Admin. Silakan segera serahkan seluruh berkas fisik Anda ke petugas/kantor cabang setelah mengajukan.'}
+            </AppText>
+            {latestMonthly.submission_status === 'rejected' && isAreaEligible && (
+              <TouchableOpacity style={styles.monthlyCtaBtn} onPress={() => navigation.navigate('MonthlyLoanApply')} activeOpacity={0.8}>
+                <AppText variant="semiBold" style={styles.monthlyCtaText}>
+                  Ajukan Ulang Pinjaman Bulanan
+                </AppText>
+                <AppIcon name="arrow-forward" size={16} color={color.white} />
+              </TouchableOpacity>
+            )}
+          </View>
+        ) : !isAreaEligible ? (
+          <View style={styles.monthlyLockNotice}>
+            <AppIcon name="location-off" size={16} color="#B45309" />
+            <AppText style={styles.monthlyLockText}>
+              {monthlyEligibility?.area_ineligible_reason ||
+                `Pinjaman bulanan hanya tersedia untuk nasabah ${
+                  monthlyEligibility?.required_branch_name || 'Kantor Cab. Ampana / Kantor Unit Bulanan'
+                } yang berdomisili di ${monthlyEligibility?.required_domicile_name || 'Kab. Tojo Una-Una (Wilayah Ampana)'}.`}
+              {monthlyEligibility?.customer_branches?.length ? ` Cabang Anda: ${monthlyEligibility.customer_branches.join(', ')}.` : ''}
+            </AppText>
+          </View>
+        ) : !monthlyEligibility?.has_active_or_pending_monthly ? (
+          <TouchableOpacity style={styles.monthlyCtaBtn} onPress={() => navigation.navigate('MonthlyLoanApply')} activeOpacity={0.8}>
+            <AppText variant="semiBold" style={styles.monthlyCtaText}>
+              Ajukan Pinjaman Bulanan
+            </AppText>
+            <AppIcon name="arrow-forward" size={16} color={color.white} />
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       <View style={styles.mainCard}>
@@ -481,6 +601,97 @@ const styles = StyleSheet.create({
   },
   emailAlertButtonText: {
     fontSize: 11,
+    color: color.white,
+  },
+  monthlyCard: {
+    backgroundColor: color.white,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    gap: 12,
+  },
+  monthlyCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  monthlyIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: '#EEF2FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  monthlyTitle: {
+    fontSize: 15,
+    color: '#0F172A',
+  },
+  monthlySubtitle: {
+    fontSize: 12,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  monthlyLockNotice: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: '#FFFBEB',
+    padding: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+  },
+  monthlyLockText: {
+    flex: 1,
+    fontSize: 12,
+    color: '#92400E',
+    lineHeight: 17,
+  },
+  monthlyStatusBox: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    padding: 12,
+    gap: 6,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  monthlyStatusLabel: {
+    fontSize: 13,
+    color: '#0F172A',
+  },
+  monthlyStatusBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  monthlyBadgeAmber: { backgroundColor: '#FEF3C7' },
+  monthlyBadgeBlue: { backgroundColor: '#DBEAFE' },
+  monthlyBadgeRed: { backgroundColor: '#FEE2E2' },
+  monthlyStatusBadgeText: { fontSize: 11 },
+  monthlyBadgeAmberText: { color: '#92400E' },
+  monthlyBadgeBlueText: { color: '#1E40AF' },
+  monthlyBadgeRedText: { color: '#B91C1C' },
+  monthlyStatusDesc: {
+    fontSize: 12,
+    color: '#475569',
+    lineHeight: 17,
+  },
+  monthlyCtaBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: color.primary,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    gap: 8,
+    marginTop: 4,
+  },
+  monthlyCtaText: {
+    fontSize: 13,
     color: color.white,
   },
 });

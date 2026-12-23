@@ -263,6 +263,21 @@ const AuthScreen = ({ navigation }: { navigation: NativeStackNavigationProp<Rout
                   onPress={handleLogin}
                 />
 
+                <TouchableOpacity
+                  style={styles.registerPromptButton}
+                  onPress={() => navigation.navigate('Register')}
+                  disabled={processing}
+                  activeOpacity={0.75}
+                  accessibilityRole="button"
+                  accessibilityLabel="Daftar Akun Nasabah Baru">
+                  <AppText style={styles.registerPromptText}>
+                    Belum punya akun?{' '}
+                    <AppText variant="bold" style={styles.registerLinkText}>
+                      Daftar Akun Baru
+                    </AppText>
+                  </AppText>
+                </TouchableOpacity>
+
                 {isBiometricAvailable && (
                   <View style={styles.biometricSection}>
                     <View style={styles.dividerContainer}>
@@ -529,6 +544,20 @@ const styles = StyleSheet.create({
     height: 52,
     borderRadius: 12,
     paddingVertical: 0,
+  },
+  registerPromptButton: {
+    marginTop: 14,
+    minHeight: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  registerPromptText: {
+    fontSize: 13,
+    color: '#475569',
+  },
+  registerLinkText: {
+    fontSize: 13,
+    color: color.primary,
   },
   biometricSection: {
     marginTop: 20,
