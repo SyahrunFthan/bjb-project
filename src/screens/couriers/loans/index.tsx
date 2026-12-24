@@ -213,8 +213,8 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   searchContainer: {
-    paddingHorizontal: 14,
-    marginTop: 12,
+    paddingHorizontal: 2,
+    marginTop: 8,
   },
   searchInput: {
     marginBottom: 0,
@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
     marginVertical: 4,
   },
   filterRow: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 2,
     alignItems: 'center',
     gap: 8,
   },
@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
   listContent: {
     paddingBottom: 80,
     paddingTop: 8,
-    paddingHorizontal: 14,
+    paddingHorizontal: 2,
   },
   loadingContainer: {
     flex: 1,
@@ -266,7 +266,6 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 0.5,
     borderColor: color.border,
-    marginHorizontal: 14,
     opacity: 0.6,
   },
   fab: {

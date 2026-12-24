@@ -62,18 +62,23 @@ const CourierLoanCard = ({ loan, onRefresh, isDisabled = false }: Props) => {
       <View style={styles.divider} />
 
       <View style={styles.detailsRow}>
-        <View style={styles.detailCol}>
+        <View style={[styles.detailCol, styles.detailColLeft]}>
           <AppText style={styles.detailLabel}>Jumlah Pinjaman</AppText>
-          <AppText variant="semiBold" style={styles.amountText}>
+          <AppText variant="semiBold" style={styles.amountText} numberOfLines={1} adjustsFontSizeToFit>
             Rp {formatCurrency(loan.amount)}
           </AppText>
         </View>
 
-        <View style={styles.detailCol}>
-          <AppText style={styles.detailLabel}>Tenor ({loan.tenor?.name || 'Tenor'})</AppText>
-          <AppText variant="medium" style={styles.detailValue}>
+        <View style={[styles.detailCol, styles.detailColRight]}>
+          <AppText style={[styles.detailLabel, styles.textRight]}>Tenor</AppText>
+          <AppText variant="medium" style={[styles.detailValue, styles.textRight]} numberOfLines={1}>
             {loan.tenor?.name ? loan.tenor.name.split(' (')[0] : '-'}
           </AppText>
+          {loan.tenor?.duration_month ? (
+            <AppText style={[styles.tenorSubText, styles.textRight]} numberOfLines={1}>
+              Bunga Menurun {Number(loan.tenor.interest_rate || 0)}%
+            </AppText>
+          ) : null}
         </View>
       </View>
 
@@ -91,21 +96,19 @@ const CourierLoanCard = ({ loan, onRefresh, isDisabled = false }: Props) => {
       {loan.submission_status === 'survey' && (
         <>
           <View style={styles.divider} />
-          <View style={styles.surveyStatusBanner}>
-            <AppIcon name={loan.survey_data ? 'check-circle' : 'home-work'} size={15} color={loan.survey_data ? '#059669' : '#0891B2'} />
+          <View style={[styles.surveyStatusBanner, loan.survey_data ? styles.surveyBannerDone : styles.surveyBannerPending]}>
+            <AppIcon name={loan.survey_data ? 'check-circle' : 'home-work'} size={15} color={loan.survey_data ? '#059669' : '#0E7490'} />
             <AppText style={[styles.surveyStatusText, loan.survey_data ? { color: '#059669' } : { color: '#0E7490' }]}>
               {loan.survey_data ? 'Laporan survei terkirim · Menunggu verifikasi Owner' : 'Perlu survei rumah nasabah'}
             </AppText>
           </View>
-          <View style={styles.actionRow}>
-            <TouchableOpacity
-              style={[styles.actionBtn, styles.surveyBtn]}
-              onPress={() => navigation.navigate('LoanSurvey', { loan })}
-              activeOpacity={0.7}>
-              <AppIcon name="assignment" size={14} color="#0891B2" />
-              <AppText style={styles.surveyBtnText}>{loan.survey_data ? 'Perbarui / Detail Survei' : 'Input Survei Rumah'}</AppText>
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity
+            style={[styles.actionBtn, styles.surveyBtn, styles.surveyBtnFull]}
+            onPress={() => navigation.navigate('LoanSurvey', { loan })}
+            activeOpacity={0.7}>
+            <AppIcon name="assignment" size={15} color="#0E7490" />
+            <AppText style={styles.surveyBtnText}>{loan.survey_data ? 'Perbarui / Detail Survei' : 'Input Survei Rumah'}</AppText>
+          </TouchableOpacity>
         </>
       )}
 
@@ -140,7 +143,6 @@ const styles = StyleSheet.create({
     borderWidth: 0.5,
     borderColor: color.border,
     padding: 14,
-    marginHorizontal: 14,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
@@ -163,11 +165,13 @@ const styles = StyleSheet.create({
   customerName: {
     fontSize: 14,
     color: color.black,
+    flexShrink: 1,
   },
   statusBadge: {
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
+    flexShrink: 0,
   },
   statusLabel: {
     fontSize: 10,
@@ -196,10 +200,23 @@ const styles = StyleSheet.create({
   detailsRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 12,
     paddingVertical: 4,
   },
   detailCol: {
+    flex: 1,
+    minWidth: 0,
     gap: 2,
+  },
+  detailColLeft: {
+    alignItems: 'flex-start',
+  },
+  detailColRight: {
+    alignItems: 'flex-end',
+  },
+  textRight: {
+    textAlign: 'right',
   },
   detailLabel: {
     fontSize: 10,
@@ -212,6 +229,10 @@ const styles = StyleSheet.create({
   detailValue: {
     fontSize: 13,
     color: color.black,
+  },
+  tenorSubText: {
+    fontSize: 10,
+    color: '#0E7490',
   },
   cardFooter: {
     flexDirection: 'row',
@@ -270,7 +291,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 8,
     marginBottom: 8,
+  },
+  surveyBannerPending: {
+    backgroundColor: '#F0F9FF',
+  },
+  surveyBannerDone: {
+    backgroundColor: '#ECFDF5',
   },
   surveyStatusText: {
     fontSize: 11,
@@ -281,9 +311,15 @@ const styles = StyleSheet.create({
     borderColor: '#0891B2',
     backgroundColor: '#ECFEFF',
   },
+  surveyBtnFull: {
+    justifyContent: 'center',
+    minHeight: 40,
+    paddingVertical: 8,
+    width: '100%',
+  },
   surveyBtnText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#0891B2',
+    color: '#0E7490',
   },
 });

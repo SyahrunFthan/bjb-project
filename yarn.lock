@@ -6537,7 +6537,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"invariant@npm:^2.2.4":
+"invariant@npm:2.2.4, invariant@npm:^2.2.4":
   version: 2.2.4
   resolution: "invariant@npm:2.2.4"
   dependencies:
@@ -7635,6 +7635,7 @@ __metadata:
     react-native-image-picker: "npm:^8.2.1"
     react-native-safe-area-context: "npm:^5.7.0"
     react-native-screens: "npm:^4.24.0"
+    react-native-webview: "npm:^17.2.0"
     react-test-renderer: "npm:19.2.3"
     typescript: "npm:^5.8.3"
   languageName: unknown
@@ -9039,6 +9040,19 @@ __metadata:
     react: "*"
     react-native: "*"
   checksum: 10c0/5bd57be437b1966e50f71917c26b80cac38e73d2e23bfa7fb093d8613d2d80a38ffedeb77a5ea6e2664787fba2f1ede58ced9ed2c79af786f67272b114683b59
+  languageName: node
+  linkType: hard
+
+"react-native-webview@npm:^17.2.0":
+  version: 17.2.0
+  resolution: "react-native-webview@npm:17.2.0"
+  dependencies:
+    escape-string-regexp: "npm:^4.0.0"
+    invariant: "npm:2.2.4"
+  peerDependencies:
+    react: "*"
+    react-native: "*"
+  checksum: 10c0/29b758f9c6814a2e7fa74abb6e90f080c73ae61c1096180984aed67b4664031e4a8ba8ecd56582193f44e78a540c2210b27b0200dcbf8d7bd1ea847d34742c52
   languageName: node
   linkType: hard
 

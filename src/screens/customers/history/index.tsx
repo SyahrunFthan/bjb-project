@@ -57,7 +57,9 @@ const HistoryScreen = () => {
   };
 
   const getLoanStatusLabel = (loan: CustomerLoanHistory) => {
-    if (loan.submission_status === 'pending') return 'Pending Approval';
+    if (loan.submission_status === 'pending') return 'Menunggu Verifikasi';
+    if (loan.submission_status === 'survey') return 'Proses Survei Rumah';
+    if (loan.submission_status === 'surveyed') return 'Selesai Survei';
     if (loan.submission_status === 'pimpinan_approved') return 'Disetujui Pimpinan';
     if (loan.submission_status === 'rejected') return 'Ditolak';
     if (loan.submission_status === 'draft') return 'Draft';
@@ -70,6 +72,8 @@ const HistoryScreen = () => {
 
   const getLoanStatusColor = (loan: CustomerLoanHistory) => {
     if (loan.submission_status === 'pending') return color.yellow;
+    if (loan.submission_status === 'survey') return '#0891B2';
+    if (loan.submission_status === 'surveyed') return '#4338CA';
     if (loan.submission_status === 'pimpinan_approved') return color.blue;
     if (loan.submission_status === 'rejected') return color.tertiary;
     if (loan.submission_status === 'draft') return color.neutral;
@@ -89,7 +93,7 @@ const HistoryScreen = () => {
   const renderLoanItem = ({ item }: { item: CustomerLoanHistory }) => {
     const statusLabel = getLoanStatusLabel(item);
     const statusColor = getLoanStatusColor(item);
-    const isClickable = item.submission_status === 'approved' || item.loan_status === 'active' || item.loan_status === 'done';
+    const isClickable = item.submission_status === 'approved';
 
     return (
       <TouchableOpacity

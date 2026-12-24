@@ -5,14 +5,15 @@ import Button from '@/components/Button';
 import AppIcon from '@/components/Icon';
 import Input from '@/components/Input';
 import Select from '@/components/Select';
-import { HouseOwnershipStatus, houseOwnershipOptions, SurveyRecommendation, surveyRecommendationOptions } from '@/constants/monthlyLoan';
+import MapLocationPickerModal from '@/components/ui/MapLocationPickerModal';
+import { houseOwnershipOptions, HouseOwnershipStatus, SurveyRecommendation, surveyRecommendationOptions } from '@/constants/monthlyLoan';
 import { useModal } from '@/hooks/useModal';
 import { formatCurrency } from '@/lib/formatter';
 import { RouteParamList } from '@/types/navigation';
 import Geolocation from '@react-native-community/geolocation';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RouteProp } from '@react-navigation/native';
-import React, { useEffect, useState } from 'react';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Image,
   KeyboardAvoidingView,
@@ -51,32 +52,59 @@ const LoanSurveyScreen = ({ navigation, route }: Props) => {
   const [photos, setPhotos] = useState<SurveyPhotoItem[]>([]);
   const [latitude, setLatitude] = useState<number | null>(loan.survey_data?.latitude ?? null);
   const [longitude, setLongitude] = useState<number | null>(loan.survey_data?.longitude ?? null);
+  const [locationSource, setLocationSource] = useState<'map' | 'gps' | null>(
+    loan.survey_data?.latitude && loan.survey_data?.longitude ? 'map' : null,
+  );
+  const [mapModalVisible, setMapModalVisible] = useState<boolean>(false);
+  const [fetchingGps, setFetchingGps] = useState<boolean>(false);
+  const hasManualLocationRef = useRef<boolean>(Boolean(loan.survey_data?.latitude && loan.survey_data?.longitude));
   const [processing, setProcessing] = useState<boolean>(false);
 
   const [rejectModalVisible, setRejectModalVisible] = useState<boolean>(false);
   const [rejectionReason, setRejectionReason] = useState<string>('');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  useEffect(() => {
-    const fetchGps = async () => {
-      try {
-        if (Platform.OS === 'android') {
-          const granted = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION);
-          if (granted !== PermissionsAndroid.RESULTS.GRANTED) return;
+  const handleFetchGps = async (manualTrigger = false) => {
+    try {
+      if (manualTrigger) setFetchingGps(true);
+      if (Platform.OS === 'android') {
+        const granted = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION);
+        if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
+          if (manualTrigger) {
+            modal.result.error('Izin Lokasi Ditolak', 'Aktifkan izin lokasi atau tentukan titik langsung lewat peta.');
+            setFetchingGps(false);
+          }
+          return;
         }
-        Geolocation.getCurrentPosition(
-          position => {
+      }
+      Geolocation.getCurrentPosition(
+        position => {
+          if (manualTrigger || !hasManualLocationRef.current) {
             setLatitude(position.coords.latitude);
             setLongitude(position.coords.longitude);
-          },
-          () => {},
-          { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
-        );
-      } catch {
-        // Lokasi bersifat opsional jika GPS tidak tersedia
-      }
-    };
-    fetchGps();
+            setLocationSource('gps');
+            if (manualTrigger) hasManualLocationRef.current = false;
+          }
+          if (manualTrigger) setFetchingGps(false);
+        },
+        () => {
+          if (manualTrigger) {
+            modal.result.error('GPS Tidak Tersedia', 'Gagal membaca GPS otomatis. Silakan tentukan titik lokasi melalui peta.');
+            setFetchingGps(false);
+          }
+        },
+        { enableHighAccuracy: manualTrigger, timeout: 10000, maximumAge: manualTrigger ? 0 : 60000 },
+      );
+    } catch {
+      if (manualTrigger) setFetchingGps(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!hasManualLocationRef.current) {
+      handleFetchGps(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleCapturePhoto = async (source: 'camera' | 'gallery') => {
@@ -208,11 +236,27 @@ const LoanSurveyScreen = ({ navigation, route }: Props) => {
                 Rp {formatCurrency(loan.amount)}
               </AppText>
             </View>
-            <View style={styles.infoRow}>
-              <AppText style={styles.infoLabel}>Lokasi GPS Terdeteksi</AppText>
-              <AppText style={styles.infoVal}>
-                {latitude && longitude ? `${latitude.toFixed(5)}, ${longitude.toFixed(5)}` : 'Mengambil lokasi / opsional'}
-              </AppText>
+            <View style={styles.locationBlock}>
+              <View style={styles.infoRow}>
+                <AppText style={styles.infoLabel}>{locationSource === 'map' ? 'Titik Lokasi (Peta)' : 'Lokasi GPS Terdeteksi'}</AppText>
+                <AppText style={styles.infoVal}>
+                  {latitude !== null && longitude !== null ? `${latitude.toFixed(5)}, ${longitude.toFixed(5)}` : 'Belum ditentukan'}
+                </AppText>
+              </View>
+              <View style={styles.locationActionRow}>
+                <TouchableOpacity style={styles.mapPickBtn} onPress={() => setMapModalVisible(true)} activeOpacity={0.75}>
+                  <AppIcon name="map" size={16} color={color.white} />
+                  <AppText variant="semiBold" style={styles.mapPickText}>
+                    Pilih Titik di Maps
+                  </AppText>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.gpsRefreshBtn} onPress={() => handleFetchGps(true)} disabled={fetchingGps} activeOpacity={0.75}>
+                  <AppIcon name="my-location" size={16} color={color.primary} />
+                  <AppText variant="semiBold" style={styles.gpsRefreshText}>
+                    {fetchingGps ? 'Mencari...' : 'GPS'}
+                  </AppText>
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
 
@@ -256,7 +300,6 @@ const LoanSurveyScreen = ({ navigation, route }: Props) => {
                 <AppText variant="semiBold" style={styles.photoLabel}>
                   Foto Kondisi Rumah ({photos.length}/2)
                 </AppText>
-                <AppText style={styles.photoHint}>Otomatis dikompres sebelum diunggah</AppText>
               </View>
 
               {photos.length > 0 && (
@@ -289,13 +332,12 @@ const LoanSurveyScreen = ({ navigation, route }: Props) => {
                   </TouchableOpacity>
                 </View>
               )}
-
               {!!errors.photos && <AppText style={styles.errorText}>{errors.photos}</AppText>}
             </View>
           </View>
 
           <Button
-            title={processing ? 'Mengirim Laporan...' : 'Kirim Laporan Survei (Verifikasi Owner)'}
+            title={processing ? 'Mengirim Laporan...' : 'Kirim Laporan Survei'}
             size="large"
             loading={processing}
             disabled={processing}
@@ -310,6 +352,21 @@ const LoanSurveyScreen = ({ navigation, route }: Props) => {
           </TouchableOpacity>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* Modal Pilih Titik Lokasi di Peta */}
+      <MapLocationPickerModal
+        visible={mapModalVisible}
+        initialLatitude={latitude}
+        initialLongitude={longitude}
+        onClose={() => setMapModalVisible(false)}
+        onConfirm={(selectedLat, selectedLng) => {
+          hasManualLocationRef.current = true;
+          setLatitude(selectedLat);
+          setLongitude(selectedLng);
+          setLocationSource('map');
+          setMapModalVisible(false);
+        }}
+      />
 
       {/* Modal Alasan Penolakan Langsung */}
       <Modal visible={rejectModalVisible} transparent animationType="fade" onRequestClose={() => setRejectModalVisible(false)}>
@@ -383,6 +440,33 @@ const styles = StyleSheet.create({
   infoRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   infoLabel: { fontSize: 12, color: '#64748B' },
   infoVal: { fontSize: 13, color: '#0F172A' },
+  locationBlock: { marginTop: 4, gap: 8 },
+  locationActionRow: { flexDirection: 'row', gap: 8 },
+  mapPickBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: 40,
+    borderRadius: 10,
+    backgroundColor: color.primary,
+    paddingHorizontal: 12,
+  },
+  mapPickText: { fontSize: 12, color: color.white },
+  gpsRefreshBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    minHeight: 40,
+    borderRadius: 10,
+    backgroundColor: '#EEF2FF',
+    borderWidth: 1,
+    borderColor: '#C7D2FE',
+    paddingHorizontal: 14,
+  },
+  gpsRefreshText: { fontSize: 12, color: color.primary },
   photoSection: { marginTop: 6, gap: 10 },
   photoHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   photoLabel: { fontSize: 13, color: '#0F172A' },
