@@ -468,6 +468,27 @@ export const fetchCustomerLoanDetails = async (
   }
 };
 
+export interface CourierPaymentDateOptions {
+  today: string;
+  timezone: string;
+  timezone_label: 'WIB' | 'WITA' | 'WIT';
+  is_today_holiday: boolean;
+  today_holiday_name: string | null;
+  prev_working_day: string | null;
+  yesterday: string | null;
+  holidays_in_month: string[];
+}
+
+export const fetchPaymentDateOptions = async (): Promise<CourierPaymentDateOptions | null> => {
+  try {
+    const response = await api.get<{ data?: CourierPaymentDateOptions }>('/mobile/payments/date-options');
+    return response.data?.data || null;
+  } catch (error) {
+    console.warn('Failed to fetch payment date options:', error);
+    return null;
+  }
+};
+
 export const collectPayment = async (
   values: {
     installment_id: string;

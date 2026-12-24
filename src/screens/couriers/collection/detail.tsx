@@ -1,4 +1,4 @@
-import { collectPayment, fetchLoanDetails } from '@/api/loan';
+import { collectPayment, CourierPaymentDateOptions, fetchLoanDetails, fetchPaymentDateOptions } from '@/api/loan';
 import { color } from '@/assets/color';
 import { AppText } from '@/components/AppText';
 import CollectionBillCard from '@/components/couriers/collections/CollectionBillCard';
@@ -43,26 +43,101 @@ const CourierCollectionDetailScreen = ({ navigation }: { navigation: NativeStack
   const [payAmountInput, setPayAmountInput] = useState<string>('');
   const [payDate, setPayDate] = useState<string>(dayjs().format('YYYY-MM-DD'));
   const [payMethod, setPayMethod] = useState<'courier' | 'transfer'>('courier');
+  const [dateOptions, setDateOptions] = useState<CourierPaymentDateOptions | null>(null);
 
   const fetchData = useCallback(() => {
     fetchLoanDetails(loanId, setLoan, setLoading, modal);
+    fetchPaymentDateOptions().then(opts => {
+      if (opts) setDateOptions(opts);
+    });
   }, [loanId, modal]);
 
   useEffect(() => {
     fetchData();
   }, [fetchData]);
 
+  // Fallback lokal bila offline sebelum dateOptions selesai dimuat
+  const todayStr = dateOptions?.today || dayjs().format('YYYY-MM-DD');
+  const currentMonthStr = todayStr.slice(0, 7);
+  const isTodayHoliday = dateOptions ? dateOptions.is_today_holiday : dayjs(todayStr).day() === 0;
+  const todayHolidayName = dateOptions?.today_holiday_name || (dayjs(todayStr).day() === 0 ? 'Hari Minggu' : null);
+
+  const prevWorkingDay = (() => {
+    if (dateOptions !== null) return dateOptions.prev_working_day;
+    let cursor = dayjs(todayStr).subtract(1, 'day');
+    while (cursor.format('YYYY-MM') === currentMonthStr) {
+      if (cursor.day() !== 0) return cursor.format('YYYY-MM-DD');
+      cursor = cursor.subtract(1, 'day');
+    }
+    return null;
+  })();
+
+  const yesterdayStr = (() => {
+    if (dateOptions !== null) return dateOptions.yesterday;
+    const cand = dayjs(todayStr).subtract(1, 'day').format('YYYY-MM-DD');
+    return cand.startsWith(currentMonthStr) ? cand : null;
+  })();
+
+  const cashDateChips: { date: string; label: string }[] = [
+    ...(!isTodayHoliday ? [{ date: todayStr, label: `Hari Ini (${dayjs(todayStr).format('DD/MM')})` }] : []),
+    ...(prevWorkingDay
+      ? [
+          {
+            date: prevWorkingDay,
+            label: `${prevWorkingDay === yesterdayStr ? 'Kemarin' : 'Hari Kerja Lalu'} (${dayjs(prevWorkingDay).format('DD/MM')})`,
+          },
+        ]
+      : []),
+  ];
+
+  const transferDateChips: { date: string; label: string }[] = [
+    { date: todayStr, label: `Hari Ini (${dayjs(todayStr).format('DD/MM')})` },
+    ...(yesterdayStr ? [{ date: yesterdayStr, label: `Kemarin (${dayjs(yesterdayStr).format('DD/MM')})` }] : []),
+    ...(prevWorkingDay && prevWorkingDay !== yesterdayStr
+      ? [{ date: prevWorkingDay, label: `Hari Kerja (${dayjs(prevWorkingDay).format('DD/MM')})` }]
+      : []),
+  ];
+
+  const activeDateChips = payMethod === 'courier' ? cashDateChips : transferDateChips;
+
   const handlePay = (installment: Installment) => {
     setSelectedInstallment(installment);
     const sisa = Math.max(0, Math.round(Number(installment.amount) - Number(installment.paid_amount || 0)));
     setPayAmountInput(String(sisa));
-    setPayDate(dayjs().format('YYYY-MM-DD'));
-    setPayMethod('courier');
+    if (isTodayHoliday && !prevWorkingDay) {
+      setPayMethod('transfer');
+      setPayDate(todayStr);
+    } else if (isTodayHoliday && prevWorkingDay) {
+      setPayMethod('courier');
+      setPayDate(prevWorkingDay);
+    } else {
+      setPayMethod('courier');
+      setPayDate(todayStr);
+    }
     setPayModalVisible(true);
+  };
+
+  const handleSelectMethod = (method: 'courier' | 'transfer') => {
+    setPayMethod(method);
+    const nextChips = method === 'courier' ? cashDateChips : transferDateChips;
+    if (nextChips.length > 0 && !nextChips.some(c => c.date === payDate)) {
+      setPayDate(nextChips[0].date);
+    }
   };
 
   const submitPay = () => {
     if (!selectedInstallment) return;
+    if (payMethod === 'courier' && cashDateChips.length === 0) {
+      modal.result.error(
+        'Hari Libur Operasional',
+        `Pembayaran tunai ditutup (${todayHolidayName || 'Hari Libur'}). Silakan pilih metode Transfer Bank.`,
+      );
+      return;
+    }
+    if (!activeDateChips.some(c => c.date === payDate)) {
+      modal.result.error('Tanggal Tidak Valid', 'Tanggal pembayaran tidak diperbolehkan oleh aturan penagihan.');
+      return;
+    }
     const amountVal = Number(payAmountInput);
     if (isNaN(amountVal) || amountVal <= 0) {
       modal.result.error('Input Tidak Valid', 'Nominal pembayaran harus lebih dari 0.');
@@ -412,45 +487,69 @@ const CourierCollectionDetailScreen = ({ navigation }: { navigation: NativeStack
               </View>
             </View>
 
-            {/* Date Selection */}
-            <View style={styles.dateSelectionContainer}>
-              <AppText style={styles.dateSelectionLabel}>Tanggal Penagihan:</AppText>
-              <View style={styles.dateChipRow}>
-                <TouchableOpacity
-                  style={[styles.dateChip, payDate === dayjs().format('YYYY-MM-DD') && styles.dateChipActive]}
-                  onPress={() => setPayDate(dayjs().format('YYYY-MM-DD'))}
-                  activeOpacity={0.7}>
-                  <AppText style={[styles.dateChipText, payDate === dayjs().format('YYYY-MM-DD') && styles.dateChipTextActive]}>
-                    Hari Ini ({dayjs().format('DD/MM')})
-                  </AppText>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.dateChip, payDate === dayjs().subtract(1, 'day').format('YYYY-MM-DD') && styles.dateChipActive]}
-                  onPress={() => setPayDate(dayjs().subtract(1, 'day').format('YYYY-MM-DD'))}
-                  activeOpacity={0.7}>
-                  <AppText style={[styles.dateChipText, payDate === dayjs().subtract(1, 'day').format('YYYY-MM-DD') && styles.dateChipTextActive]}>
-                    Kemarin ({dayjs().subtract(1, 'day').format('DD/MM')})
-                  </AppText>
-                </TouchableOpacity>
-              </View>
-            </View>
-
             {/* Payment Method Selection */}
             <View style={styles.methodSelectionContainer}>
               <AppText style={styles.dateSelectionLabel}>Metode Pembayaran:</AppText>
               <View style={styles.dateChipRow}>
                 <TouchableOpacity
                   style={[styles.dateChip, payMethod === 'courier' && styles.dateChipActive]}
-                  onPress={() => setPayMethod('courier')}
+                  onPress={() => handleSelectMethod('courier')}
                   activeOpacity={0.7}>
                   <AppText style={[styles.dateChipText, payMethod === 'courier' && styles.dateChipTextActive]}>Tunai (Petugas)</AppText>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[styles.dateChip, payMethod === 'transfer' && styles.dateChipActive]}
-                  onPress={() => setPayMethod('transfer')}
+                  onPress={() => handleSelectMethod('transfer')}
                   activeOpacity={0.7}>
                   <AppText style={[styles.dateChipText, payMethod === 'transfer' && styles.dateChipTextActive]}>Transfer Bank</AppText>
                 </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* Date Selection */}
+            <View style={styles.dateSelectionContainer}>
+              <AppText style={styles.dateSelectionLabel}>Tanggal Penagihan (Maks. 1 Hari Kerja, Bulan Ini):</AppText>
+              {isTodayHoliday && payMethod === 'courier' ? (
+                <View style={styles.holidayWarningBox}>
+                  <AppText style={styles.holidayWarningText}>
+                    Hari ini libur ({todayHolidayName || 'Hari Libur'}). Pembayaran tunai hanya bisa dicatat pada hari kerja, atau pilih Transfer
+                    Bank.
+                  </AppText>
+                </View>
+              ) : null}
+              <View style={styles.dateChipRow}>
+                {activeDateChips.map(chip => (
+                  <TouchableOpacity
+                    key={chip.date}
+                    style={[styles.dateChip, payDate === chip.date && styles.dateChipActive]}
+                    onPress={() => setPayDate(chip.date)}
+                    activeOpacity={0.7}>
+                    <AppText style={[styles.dateChipText, payDate === chip.date && styles.dateChipTextActive]}>{chip.label}</AppText>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+
+            {/* Date Selection */}
+            <View style={styles.dateSelectionContainer}>
+              <AppText style={styles.dateSelectionLabel}>Tanggal Penagihan (Maks. 1 Hari Kerja, Bulan Ini):</AppText>
+              {isTodayHoliday && payMethod === 'courier' ? (
+                <View style={styles.holidayWarningBox}>
+                  <AppText style={styles.holidayWarningText}>
+                    Hari ini libur ({todayHolidayName || 'Hari Libur'}). Pembayaran tunai hanya bisa dicatat pada hari kerja, atau pilih Transfer Bank.
+                  </AppText>
+                </View>
+              ) : null}
+              <View style={styles.dateChipRow}>
+                {activeDateChips.map(chip => (
+                  <TouchableOpacity
+                    key={chip.date}
+                    style={[styles.dateChip, payDate === chip.date && styles.dateChipActive]}
+                    onPress={() => setPayDate(chip.date)}
+                    activeOpacity={0.7}>
+                    <AppText style={[styles.dateChipText, payDate === chip.date && styles.dateChipTextActive]}>{chip.label}</AppText>
+                  </TouchableOpacity>
+                ))}
               </View>
             </View>
 
@@ -824,6 +923,20 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: color.neutral,
     marginBottom: 6,
+  },
+  holidayWarningBox: {
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginBottom: 8,
+  },
+  holidayWarningText: {
+    fontSize: 11,
+    color: '#92400E',
+    lineHeight: 16,
   },
   dateChipRow: {
     flexDirection: 'row',
